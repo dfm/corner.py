@@ -15,7 +15,7 @@ repos:
         exclude: ".copier-answers.yml"
       - id: check-yaml
   - repo: https://github.com/PyCQA/isort
-    rev: "10.0.0b2"
+    rev: "10.0.0b3"
     hooks:
       - id: isort
         additional_dependencies: [toml]
@@ -24,6 +24,6 @@ repos:
     hooks:
       - id: black-jupyter
   - repo: https://github.com/kynan/nbstripout
-    rev: "0.9.1"
+    rev: "0.9.2"
     hooks:
       - id: nbstripout
