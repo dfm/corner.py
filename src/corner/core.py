@@ -198,6 +198,17 @@ def corner_impl(
                 "Dimension mismatch between hist_bin_factor and " "range"
             )
 
+    # Precompute 1-D bin edges and validate axes_scale / log ranges upfront.
+    bins_1d_list = [
+        _get_bins(
+            r,
+            int(max(1, np.round(hist_bin_factor[i] * bins[i]))),
+            axes_scale[i],
+            i,
+        )
+        for i, r in enumerate(range)
+    ]
+
     # Set up the default plotting arguments.
     if color is None:
         color = matplotlib.rcParams["ytick.color"]
@@ -225,21 +236,7 @@ def corner_impl(
                 ax = axes[i, i]
 
         # Plot the histograms.
-        n_bins_1d = int(max(1, np.round(hist_bin_factor[i] * bins[i])))
-        if axes_scale[i] == "linear":
-            bins_1d = np.linspace(min(range[i]), max(range[i]), n_bins_1d + 1)
-        elif axes_scale[i] == "log":
-            bins_1d = np.logspace(
-                np.log10(min(range[i])), np.log10(max(range[i])), n_bins_1d + 1
-            )
-        else:
-            raise ValueError(
-                "Scale "
-                + axes_scale[i]
-                + "for dimension "
-                + str(i)
-                + "not supported. Use 'linear' or 'log'"
-            )
+        bins_1d = bins_1d_list[i]
         if smooth1d is None:
             n, _, _ = ax.hist(x, bins=bins_1d, weights=weights, **hist_kwargs)
         else:
@@ -665,29 +662,17 @@ def hist2d(
         if len(bins) != len(range):
             raise ValueError("Dimension mismatch between bins and range")
 
-    # We'll make the 2D histogram to directly estimate the density.
-    bins_2d = []
-    if axes_scale[0] == "linear":
-        bins_2d.append(np.linspace(min(range[0]), max(range[0]), bins[0] + 1))
-    elif axes_scale[0] == "log":
-        bins_2d.append(
-            np.logspace(
-                np.log10(min(range[0])),
-                np.log10(max(range[0])),
-                bins[0] + 1,
-            )
-        )
+    # Parse the axes scale specifications.
+    if isinstance(axes_scale, str):
+        axes_scale = [axes_scale] * 2
+    elif len(axes_scale) != 2:
+        raise ValueError("'axes_scale' should contain 2 elements for hist2d")
 
-    if axes_scale[1] == "linear":
-        bins_2d.append(np.linspace(min(range[1]), max(range[1]), bins[1] + 1))
-    elif axes_scale[1] == "log":
-        bins_2d.append(
-            np.logspace(
-                np.log10(min(range[1])),
-                np.log10(max(range[1])),
-                bins[1] + 1,
-            )
-        )
+    # We'll make the 2D histogram to directly estimate the density.
+    bins_2d = [
+        _get_bins(range[dim], bins[dim], axes_scale[dim], dim)
+        for dim in (0, 1)
+    ]
 
     try:
         H, X, Y = np.histogram2d(
@@ -981,6 +966,27 @@ def param_indices_from_axis(fig, i):
     iy = range(ndim)[(i // ndim) - ndim]
 
     return ix, iy
+
+
+def _get_bins(axis_range, n_bins, axis_scale, dim):
+    rmin, rmax = min(axis_range), max(axis_range)
+    if axis_scale == "linear":
+        return np.linspace(rmin, rmax, n_bins + 1)
+    elif axis_scale == "log":
+        if rmin <= 0:
+            raise ValueError(
+                "Log scale for dimension {0} requires strictly positive "
+                "values, got range [{1}, {2}]. Please provide a positive "
+                "'range' argument or use 'linear' scale.".format(
+                    dim, rmin, rmax
+                )
+            )
+        return np.logspace(np.log10(rmin), np.log10(rmax), n_bins + 1)
+    else:
+        raise ValueError(
+            "Scale {0!r} for dimension {1} not supported. "
+            "Use 'linear' or 'log'".format(axis_scale, dim)
+        )
 
 
 def _parse_input(xs):

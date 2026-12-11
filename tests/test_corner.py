@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 
+import warnings
 from collections import OrderedDict
 
 import numpy as np
@@ -461,3 +462,43 @@ def test_range_fig_arg():
 def test_1d_fig_argument():
     fig = _run_corner(ndim=1, seed=0)
     _run_corner(ndim=1, seed=1, fig=fig)
+
+
+def test_log_scale_non_positive_raises():
+    rng = np.random.default_rng(0)
+    samples = rng.normal(size=(500, 3))
+    pos_samples = np.exp(samples)
+
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", RuntimeWarning)
+
+            with pytest.raises(ValueError, match="strictly positive"):
+                corner.corner(samples, axes_scale=["log", "linear", "log"])
+
+            # Also raises for 1-D samples instead of drawing an empty plot
+            with pytest.raises(ValueError, match="strictly positive"):
+                corner.corner(samples[:, :1], axes_scale="log")
+
+            # Zero lower bound in range raises clearly rather than div-by-zero
+            with pytest.raises(ValueError, match="strictly positive"):
+                corner.corner(
+                    pos_samples,
+                    axes_scale=["linear", "log", "linear"],
+                    range=[(0.1, 5.0), (0.0, 5.0), (0.1, 5.0)],
+                )
+
+            # Unsupported scale raises a clear ValueError
+            with pytest.raises(ValueError, match="not supported"):
+                corner.corner(
+                    pos_samples, axes_scale=["linear", "symlog", "linear"]
+                )
+
+            # Negative samples with an explicitly positive range still work
+            corner.corner(
+                samples[:, :2],
+                range=[(0.1, 3.0), (0.1, 3.0)],
+                axes_scale="log",
+            )
+    finally:
+        pl.close("all")

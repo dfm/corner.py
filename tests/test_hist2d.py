@@ -1,5 +1,7 @@
 # -*- coding: utf-8 -*-
 
+import warnings
+
 import matplotlib
 import numpy as np
 import pytest
@@ -180,3 +182,34 @@ def test_infinite_loop():
     x, y = np.random.rand(2, 1000)
     with pytest.raises(ValueError):
         corner.hist2d(x, y, 20, range=[(0, 1), (2, 3)])
+
+
+def test_hist2d_log_scale_validation():
+    rng = np.random.default_rng(0)
+    x = rng.normal(size=500)
+    y = np.exp(rng.normal(size=500))
+
+    fig, ax = pl.subplots()
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", RuntimeWarning)
+
+            with pytest.raises(ValueError, match="strictly positive"):
+                corner.hist2d(x, y, ax=ax, axes_scale=["log", "linear"])
+
+            with pytest.raises(ValueError, match="strictly positive"):
+                corner.hist2d(
+                    y,
+                    y,
+                    ax=ax,
+                    range=[(0.0, 5.0), (0.1, 5.0)],
+                    axes_scale="log",
+                )
+
+            with pytest.raises(ValueError, match="not supported"):
+                corner.hist2d(y, y, ax=ax, axes_scale=["symlog", "linear"])
+
+            with pytest.raises(ValueError, match="2 elements"):
+                corner.hist2d(y, y, ax=ax, axes_scale=["log"])
+    finally:
+        pl.close(fig)
