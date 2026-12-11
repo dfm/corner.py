@@ -461,3 +461,61 @@ def test_range_fig_arg():
 def test_1d_fig_argument():
     fig = _run_corner(ndim=1, seed=0)
     _run_corner(ndim=1, seed=1, fig=fig)
+
+
+def _data_with_outlier():
+    rng = np.random.default_rng(0)
+    data = rng.normal(0, 1, size=(10000, 2))
+    return np.vstack([data, [-10, -10]])
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+def test_range_without_datapoints_uses_central_99_9_percent(reverse):
+    # See https://github.com/dfm/corner.py/issues/328
+    data = _data_with_outlier()
+    bounds = np.quantile(data, [0.0005, 0.9995], axis=0)
+
+    fig = corner.corner(
+        data, plot_density=False, plot_datapoints=False, reverse=reverse
+    )
+    axes = np.asarray(fig.axes).reshape((2, 2))
+    if reverse:
+        panel_2d, panel_1d = axes[0, 1], axes[1, 1]
+    else:
+        panel_2d, panel_1d = axes[1, 0], axes[0, 0]
+
+    np.testing.assert_allclose(panel_2d.get_xlim(), bounds[:, 0])
+    np.testing.assert_allclose(panel_2d.get_ylim(), bounds[:, 1])
+    np.testing.assert_allclose(panel_1d.get_xlim(), bounds[:, 0])
+
+
+def test_range_with_datapoints_still_spans_outlier():
+    data = _data_with_outlier()
+
+    fig = corner.corner(data, plot_density=False)
+    panel_2d = np.asarray(fig.axes).reshape((2, 2))[1, 0]
+
+    assert panel_2d.get_xlim()[0] == -10
+    assert panel_2d.get_ylim()[0] == -10
+
+
+def test_explicit_range_wins_without_datapoints():
+    data = _data_with_outlier()
+
+    fig = corner.corner(
+        data,
+        plot_density=False,
+        plot_datapoints=False,
+        range=[[-5, 5], [-5, 5]],
+    )
+    panel_2d = np.asarray(fig.axes).reshape((2, 2))[1, 0]
+
+    np.testing.assert_allclose(panel_2d.get_xlim(), [-5, 5])
+    np.testing.assert_allclose(panel_2d.get_ylim(), [-5, 5])
+
+
+def test_no_datapoints_constant_column():
+    data = np.column_stack((np.ones(50), np.arange(50.0)))
+
+    with pytest.raises(ValueError, match="no dynamic range"):
+        corner.corner(data, plot_datapoints=False)
