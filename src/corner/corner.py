@@ -170,6 +170,9 @@ def corner(
         giving the fraction of samples to include in bounds, e.g.,
         [(0.,10.), (1.,5), 0.999, etc.].
         If a fraction, the bounds are chosen to be equal-tailed.
+        With no range, bounds are each column's min and max,
+        except when ``plot_datapoints`` is ``False``. Then they
+        are the central 99.9% of each column.
 
     axes_scale : str or iterable (ndim,)
         Scale (``"linear"``, ``"log"``) to use for each data dimension. If only

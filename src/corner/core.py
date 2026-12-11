@@ -144,42 +144,39 @@ def corner_impl(
     )
 
     # Parse the parameter ranges.
-    force_range = False
-    if range is None:
-        if "extents" in hist2d_kwargs:
-            logging.warning(
-                "Deprecated keyword argument 'extents'. "
-                "Use 'range' instead."
+    if range is None and "extents" in hist2d_kwargs:
+        logging.warning(
+            "Deprecated keyword argument 'extents'. " "Use 'range' instead."
+        )
+        range = hist2d_kwargs.pop("extents")
+
+    range_was_given = range is not None
+    show_datapoints = hist2d_kwargs.get("plot_datapoints", True)
+
+    if not range_was_given:
+        constant = [i for i, x in enumerate(xs) if x.min() == x.max()]
+        if constant:
+            raise ValueError(
+                (
+                    "It looks like the parameter(s) in "
+                    "column(s) {0} have no dynamic range. "
+                    "Please provide a `range` argument."
+                ).format(", ".join(map("{0}".format, constant)))
             )
-            range = hist2d_kwargs.pop("extents")
-        else:
+
+        if show_datapoints:
             range = [[x.min(), x.max()] for x in xs]
+        else:
+            # No points will be drawn. Do not span outliers.
+            range = [0.999] * K
 
-            # Check for parameters that never change.
-            m = np.array([e[0] == e[1] for e in range], dtype=bool)
-            if np.any(m):
-                raise ValueError(
-                    (
-                        "It looks like the parameter(s) in "
-                        "column(s) {0} have no dynamic range. "
-                        "Please provide a `range` argument."
-                    ).format(
-                        ", ".join(map("{0}".format, np.arange(len(m))[m]))
-                    )
-                )
+    range = list(range)
+    for i, entry in enumerate(range):
+        if np.ndim(entry) == 0:
+            q = [0.5 - 0.5 * entry, 0.5 + 0.5 * entry]
+            range[i] = quantile(xs[i], q, weights=weights)
 
-    else:
-        force_range = True
-
-        # If any of the extents are percentiles, convert them to ranges.
-        # Also make sure it's a normal list.
-        range = list(range)
-        for i, _ in enumerate(range):
-            try:
-                emin, emax = range[i]
-            except TypeError:
-                q = [0.5 - 0.5 * range[i], 0.5 + 0.5 * range[i]]
-                range[i] = quantile(xs[i], q, weights=weights)
+    force_range = range_was_given or not show_datapoints
 
     if len(range) != xs.shape[0]:
         raise ValueError("Dimension mismatch between samples and range")
