@@ -146,8 +146,7 @@ def corner_impl(
     # Parse the parameter ranges.
     if range is None and "extents" in hist2d_kwargs:
         logging.warning(
-            "Deprecated keyword argument 'extents'. "
-            "Use 'range' instead."
+            "Deprecated keyword argument 'extents'. " "Use 'range' instead."
         )
         range = hist2d_kwargs.pop("extents")
 
