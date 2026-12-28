@@ -461,4 +461,7 @@ def test_range_fig_arg():
 def test_1d_fig_argument():
     fig = _run_corner(ndim=1, seed=0)
     _run_corner(ndim=1, seed=1, fig=fig)
-def test_truths_1d():    _run_corner(ndim=1, truths=[0.0])
+
+
+def test_truths_1d():
+    _run_corner(ndim=1, truths=[0.0])
